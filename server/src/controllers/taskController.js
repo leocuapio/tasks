@@ -1,31 +1,41 @@
-function getTasks (req, res) {
+require("dotenv/config");
+
+const { PrismaClient } = require("@prisma/client");
+const { PrismaPg } = require("@prisma/adapter-pg");
+
+const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
+const prisma = new PrismaClient({ adapter });
+
+async function getTasks (req, res) {
+    const tasks = await prisma.task.findMany();
     res.json(tasks);
 }
 
-function postTask (req, res) {
+async function postTask (req, res) {
     if (!req.body.title ) {
         return res.status(400).json({
             error: "Title is required"
         })
     };
-    
-    const newTask = {
-        id: tasks.length + 1,
-        title: req.body.title,
-        completed: false
-    }
 
-    tasks.push(newTask);
 
-    res.status(201).json(newTask);
+    const createdTask = await prisma.task.create({
+        data: {title: req.body.title}
+    });
+
+    res.status(201).json(createdTask);
 };
 
-function delTask (req, res) {
+async function delTask (req, res) {
     const taskId = Number(req.params.id);
-    const task = tasks.find(t => t.id === taskId);
+    const task = await prisma.task.findUnique({
+        where: {id: taskId}
+    })
     if (task) {
-        tasks = tasks.filter(task => task.id !== taskId);
-        res.json(tasks);
+        const deletedTask = await prisma.task.delete({
+            where: {id: taskId}
+        })
+        res.json(deletedTask);
     } else {
         return res.status(404).json({
             error:"Task not found."
@@ -33,43 +43,63 @@ function delTask (req, res) {
     }; 
 };
 
-function putTask(req, res) {
+async function putTask(req, res) {
     const taskId = Number(req.params.id);
-    const task = tasks.find(t => t.id === taskId);
-
+    const task = await prisma.task.findUnique({
+        where: {id: taskId}
+    })
     if (!task) {
-        return res.status.json({
+        return res.status(404).json({
             error: "Task not found"
         })
     };
 
     if (!req.body.title || req.body.completed === undefined) {
-        return res.status.json({
+        return res.status(404).json({
             error: "Title and completed are required"
         });
     }
-    task.title = req.body.title;
-    task.completed = req.body.completed;
+    // task.title = req.body.title;
+    // task.completed = req.body.completed;
+    const updatedTask = await prisma.task.update({
+        where: {id: taskId},
+        data: {
+            title: req.body.title,
+            completed: req.body.completed
+        }
+    })
 
-    res.json(task)
+    res.json(updatedTask)
 };
 
-function patchTask(req, res) {
+async function patchTask(req, res) {
     const taskId = Number(req.params.id)
-    const task = tasks.find(t => t.id === taskId)
+    const task = await prisma.task.findUnique({
+        where: {id: taskId}
+    })
     if (task) {
-        if (req.body.title !== undefined) {
-            task.title = req.body.title;
+        if (req.body.title !== undefined || req.body.completed !== undefined) {
+            const updatedTask = await prisma.task.update({
+                where: {
+                    id: taskId,
+                },
+                data: {
+                    title: req.body.title,
+                    completed: req.body.completed
+                }
+            })
+            res.json(updatedTask);
+        } else {
+            return res.status(400).json({
+                error: "No fields provided"
+            });
         }
-        if (req.body.completed !== undefined) {
-            task.completed = req.body.completed;
-        };
-        res.json(task);
     } else {
         return res.status(404).json({
             error: " Task not found"
         })
     }
+    
 }
 
 module.exports = {

@@ -7,10 +7,10 @@ router.get("/", getTasks);
 
 router.post("/", postTask);
 
-router.delete("/", delTask);
+router.delete("/:id", delTask);
 
-router.patch("/", patchTask);
+router.patch("/:id", patchTask);
 
-router.put("/", putTask)
+router.put("/:id", putTask)
 
 module.exports = router;
